@@ -16,7 +16,8 @@ from homeassistant.util import dt as dt_util
 from . import schedule, tv
 from .const import (CONF_SHOW_UPDATE_TIME, CONF_TV_HOST, CONF_TV_TOKEN, CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL,
                     DOMAIN, ENTITY_DEFAULTS, MAX_DELETE_FAILURES, SCHEDULE_SECOND, STARTUP_DELAY, STORAGE_VERSION)
-from .render import LABEL_DEFAULTS, render
+from .render import LABEL_DEFAULTS
+from .prayer_weather import render
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -62,6 +63,8 @@ async def async_setup_entry(hass, entry):
                     "attributes": dict(state.attributes),
                     "updated": state.last_updated.isoformat(),
                 }
+            prayer = hass.states.get('sensor.umma_published_timetable')
+            snapshot['prayer'] = None if prayer is None else {'state': prayer.state, 'attributes': dict(prayer.attributes)}
             forecast = []
             try:
                 response = await hass.services.async_call("weather", "get_forecasts",
@@ -158,39 +161,36 @@ async def async_setup_entry(hass, entry):
 
 
 async def _upload(hass, runtime, config):
-    """Upload with confirmation, show it, then delete this project's older images."""
-    if not config.get(CONF_TV_HOST):
-        raise RuntimeError("No TV paired: open Configure on Frame Energy Art and enter the TV IP address")
-    jpeg = await hass.async_add_executor_job(Path(config["output_path"]).read_bytes)
-    _merge_late(runtime)
-    publish = functools.partial(
-        tv.publish, config[CONF_TV_HOST], runtime["token"], jpeg, list(runtime["uploaded_ids"]),
-        confirmed=runtime["late_ids"])
-    try:
-        # tv.publish has its own time limit. This is the second safety net: a
-        # stuck update must end with an error, never hold the lock for hours.
-        result = await asyncio.wait_for(hass.async_add_executor_job(publish), timeout=tv.TOTAL_TIMEOUT + 30)
-    except asyncio.TimeoutError as exc:
-        _merge_late(runtime)
-        await _save(runtime, config)
-        raise RuntimeError("The TV did not finish the upload in time") from exc
-    except asyncio.CancelledError:
-        _merge_late(runtime)  # for example the automation was restarted
-        raise
-    runtime["content_id"] = result["content_id"]
-    runtime["last_upload_confirmed"] = dt_util.utcnow().isoformat()
-    # Keep every ID that was not deleted: a forgotten ID is a picture left on
-    # the TV. The one exception is an ID the TV has refused to delete many
-    # times in a row (often it is already gone): see _count_delete_failures.
-    pending = _count_delete_failures(runtime, result["pending"], result.get("failed", {}))
-    runtime["uploaded_ids"] = [result["content_id"], *pending]
-    if result["token"]:
-        runtime["token"] = result["token"]
+    """Use the configured SamsungTV uploader; never interrupt live television."""
+    entity = 'media_player.samsung_frame_art'
+    if not hass.states.is_state('switch.samsung_frame_art_art_mode', 'on'):
+        runtime['error'] = 'Artwork prepared; TV is not in Art Mode, upload skipped'
+        return
+    response = await hass.services.async_call('samsungtv_smart', 'art_upload', {
+        'entity_id': entity, 'file_path': config['output_path'],
+        'matte_id': 'none', 'file_type': 'jpg', 'show': True,
+    }, blocking=True, return_response=True)
+    result = (response or {}).get(entity, response or {})
+    content_id = result.get('content_id')
+    if not result.get('success') or not content_id:
+        raise RuntimeError('SamsungTV upload was not confirmed: ' + str(result))
+    previous = [item for item in runtime['uploaded_ids'] if item != content_id]
+    runtime['content_id'] = content_id
+    runtime['last_upload_confirmed'] = dt_util.utcnow().isoformat()
+    runtime['uploaded_ids'] = [content_id, *previous]
     await _save(runtime, config)
-    runtime["error"] = result["delete_error"]  # the upload worked, but show it on the sensor
-    if result["delete_error"]:
-        _LOGGER.warning("Old artwork kept for retry %s: %s", pending, result["delete_error"])
-
+    pending = []
+    for old in previous[:5]:
+        try:
+            await hass.services.async_call('samsungtv_smart', 'art_delete', {
+                'entity_id': entity, 'content_id': old,
+            }, blocking=True)
+        except Exception as exc:
+            pending.append(old)
+            _LOGGER.warning('Generated artwork cleanup deferred: %s', exc)
+    runtime['uploaded_ids'] = [content_id, *pending, *previous[5:]]
+    await _save(runtime, config)
+    runtime['error'] = None if not pending else 'Uploaded; previous generated artwork cleanup pending'
 
 def _count_delete_failures(runtime, pending: list[str], failed: dict) -> list[str]:
     """Return the IDs to try again, after giving up on hopeless ones.

@@ -1,0 +1,32 @@
+# UMMA Centre's published data; no astronomical prayer-time calculation.
+# Update the annual URL when UMMA replaces its published calendar.
+- resource: https://www.umma.org.au/assets/data/prayer-times-1448.json
+  scan_interval: 21600
+  timeout: 15
+  sensor:
+    - name: UMMA Published Timetable
+      unique_id: hemma_umma_published_timetable
+      icon: mdi:mosque
+      device_class: timestamp
+      value_template: "{{ now().isoformat() }}"
+      availability: "{{ value_json.days is defined and value_json.days is mapping }}"
+      json_attributes:
+        - days
+        - timezone
+        - source
+- resource: https://www.umma.org.au/assets/data/iqamah.json
+  scan_interval: 3600
+  timeout: 15
+  sensor:
+    - name: UMMA Iqamah Schedule
+      unique_id: hemma_umma_iqamah_schedule
+      icon: mdi:mosque
+      device_class: timestamp
+      value_template: "{{ now().isoformat() }}"
+      availability: "{{ value_json.location is defined and value_json.iqamahOffsets is defined }}"
+      json_attributes:
+        - location
+        - iqamahOffsets
+        - iqamahFixed
+        - iqamahSchedule
+        - jummah

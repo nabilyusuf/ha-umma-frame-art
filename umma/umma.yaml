@@ -1,0 +1,428 @@
+# Standalone UMMA package. No Samsung, Frame, HACS or custom component required.
+# Do not load alongside the same existing UMMA REST/template definitions.
+rest:
+- resource: https://www.umma.org.au/assets/data/prayer-times-1448.json
+  scan_interval: 21600
+  timeout: 15
+  sensor:
+  - name: UMMA Published Timetable
+    unique_id: hemma_umma_published_timetable
+    icon: mdi:mosque
+    device_class: timestamp
+    value_template: '{{ now().isoformat() }}'
+    availability: '{{ value_json.days is defined and value_json.days is mapping }}'
+    json_attributes:
+    - days
+    - timezone
+    - source
+- resource: https://www.umma.org.au/assets/data/iqamah.json
+  scan_interval: 3600
+  timeout: 15
+  sensor:
+  - name: UMMA Iqamah Schedule
+    unique_id: hemma_umma_iqamah_schedule
+    icon: mdi:mosque
+    device_class: timestamp
+    value_template: '{{ now().isoformat() }}'
+    availability: '{{ value_json.location is defined and value_json.iqamahOffsets is defined }}'
+    json_attributes:
+    - location
+    - iqamahOffsets
+    - iqamahFixed
+    - iqamahSchedule
+    - jummah
+template:
+- sensor:
+  - name: UMMA Fajr Adhan
+    unique_id: umma_fajr_adhan
+    default_entity_id: sensor.umma_fajr_adhan
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) }}'
+    state: |-
+      {% set date=now().strftime('%Y-%m-%d') %}
+      {% set row=(state_attr('sensor.umma_published_timetable','days') or {}).get(date,{}) %}
+      {% set p='Fajr' %}
+      {% set a=row.get(p) %}
+      {{ today_at(a).isoformat() if a else none }}
+    attributes:
+      source: https://www.umma.org.au/prayer-times
+      schedule_date: '{{ now().date().isoformat() }}'
+  - name: UMMA Fajr Iqamah
+    unique_id: umma_fajr_iqamah
+    default_entity_id: sensor.umma_fajr_iqamah
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) and has_value(''sensor.umma_iqamah_schedule'')
+      }}'
+    state: |-
+      {% set date=now().strftime('%Y-%m-%d') %}
+      {% set row=(state_attr('sensor.umma_published_timetable','days') or {}).get(date,{}) %}
+      {% set p='Fajr' %}
+      {% set a=row.get(p) %}
+      {% set fixed=state_attr('sensor.umma_iqamah_schedule','iqamahFixed') or {} %}
+      {% set offsets=state_attr('sensor.umma_iqamah_schedule','iqamahOffsets') or {} %}
+      {% set schedules=state_attr('sensor.umma_iqamah_schedule','iqamahSchedule') or {} %}
+      {% set j=state_attr('sensor.umma_iqamah_schedule','jummah') or [] %}
+      {% set n=namespace(t=none) %}
+      {% for e in schedules.get(p,[])|sort(attribute='from') %}
+      {% if e.get('from','9999-99-99')<=date and (not e.get('until') or date<=e['until']) and e.get('time') %}{% set n.t=e['time'] %}{% endif %}
+      {% endfor %}
+      {% if p=='Dhuhr' and now().weekday()==4 %}
+      {{ today_at(j[0]['time']).isoformat() if j|length else none }}
+      {% elif p=='Asr' and a %}{{ (today_at(a)+timedelta(minutes=10)).isoformat() }}
+      {% elif n.t %}{{ today_at(n.t).isoformat() }}
+      {% elif fixed.get(p) %}{{ today_at(fixed[p]).isoformat() }}
+      {% elif p in offsets and a %}{{ (today_at(a)+timedelta(minutes=offsets[p]|int)).isoformat() }}
+      {% else %}{{ none }}{% endif %}
+    attributes:
+      source: https://www.umma.org.au/prayer-times
+      schedule_date: '{{ now().date().isoformat() }}'
+  - name: UMMA Dhuhr Adhan
+    unique_id: umma_dhuhr_adhan
+    default_entity_id: sensor.umma_dhuhr_adhan
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) }}'
+    state: |-
+      {% set date=now().strftime('%Y-%m-%d') %}
+      {% set row=(state_attr('sensor.umma_published_timetable','days') or {}).get(date,{}) %}
+      {% set p='Dhuhr' %}
+      {% set a=row.get(p) %}
+      {{ today_at(a).isoformat() if a else none }}
+    attributes:
+      source: https://www.umma.org.au/prayer-times
+      schedule_date: '{{ now().date().isoformat() }}'
+  - name: UMMA Dhuhr Iqamah
+    unique_id: umma_dhuhr_iqamah
+    default_entity_id: sensor.umma_dhuhr_iqamah
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) and has_value(''sensor.umma_iqamah_schedule'')
+      }}'
+    state: |-
+      {% set date=now().strftime('%Y-%m-%d') %}
+      {% set row=(state_attr('sensor.umma_published_timetable','days') or {}).get(date,{}) %}
+      {% set p='Dhuhr' %}
+      {% set a=row.get(p) %}
+      {% set fixed=state_attr('sensor.umma_iqamah_schedule','iqamahFixed') or {} %}
+      {% set offsets=state_attr('sensor.umma_iqamah_schedule','iqamahOffsets') or {} %}
+      {% set schedules=state_attr('sensor.umma_iqamah_schedule','iqamahSchedule') or {} %}
+      {% set j=state_attr('sensor.umma_iqamah_schedule','jummah') or [] %}
+      {% set n=namespace(t=none) %}
+      {% for e in schedules.get(p,[])|sort(attribute='from') %}
+      {% if e.get('from','9999-99-99')<=date and (not e.get('until') or date<=e['until']) and e.get('time') %}{% set n.t=e['time'] %}{% endif %}
+      {% endfor %}
+      {% if p=='Dhuhr' and now().weekday()==4 %}
+      {{ today_at(j[0]['time']).isoformat() if j|length else none }}
+      {% elif p=='Asr' and a %}{{ (today_at(a)+timedelta(minutes=10)).isoformat() }}
+      {% elif n.t %}{{ today_at(n.t).isoformat() }}
+      {% elif fixed.get(p) %}{{ today_at(fixed[p]).isoformat() }}
+      {% elif p in offsets and a %}{{ (today_at(a)+timedelta(minutes=offsets[p]|int)).isoformat() }}
+      {% else %}{{ none }}{% endif %}
+    attributes:
+      source: https://www.umma.org.au/prayer-times
+      schedule_date: '{{ now().date().isoformat() }}'
+      friday_note: Dhuhr iqamah uses Jumuah session 1 on Fridays; both sessions have separate sensors.
+  - name: UMMA Asr Adhan
+    unique_id: umma_asr_adhan
+    default_entity_id: sensor.umma_asr_adhan
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) }}'
+    state: |-
+      {% set date=now().strftime('%Y-%m-%d') %}
+      {% set row=(state_attr('sensor.umma_published_timetable','days') or {}).get(date,{}) %}
+      {% set p='Asr' %}
+      {% set a=row.get(p) %}
+      {{ today_at(a).isoformat() if a else none }}
+    attributes:
+      source: https://www.umma.org.au/prayer-times
+      schedule_date: '{{ now().date().isoformat() }}'
+  - name: UMMA Asr Iqamah
+    unique_id: umma_asr_iqamah
+    default_entity_id: sensor.umma_asr_iqamah
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) and has_value(''sensor.umma_iqamah_schedule'')
+      }}'
+    state: |-
+      {% set date=now().strftime('%Y-%m-%d') %}
+      {% set row=(state_attr('sensor.umma_published_timetable','days') or {}).get(date,{}) %}
+      {% set p='Asr' %}
+      {% set a=row.get(p) %}
+      {% set fixed=state_attr('sensor.umma_iqamah_schedule','iqamahFixed') or {} %}
+      {% set offsets=state_attr('sensor.umma_iqamah_schedule','iqamahOffsets') or {} %}
+      {% set schedules=state_attr('sensor.umma_iqamah_schedule','iqamahSchedule') or {} %}
+      {% set j=state_attr('sensor.umma_iqamah_schedule','jummah') or [] %}
+      {% set n=namespace(t=none) %}
+      {% for e in schedules.get(p,[])|sort(attribute='from') %}
+      {% if e.get('from','9999-99-99')<=date and (not e.get('until') or date<=e['until']) and e.get('time') %}{% set n.t=e['time'] %}{% endif %}
+      {% endfor %}
+      {% if p=='Dhuhr' and now().weekday()==4 %}
+      {{ today_at(j[0]['time']).isoformat() if j|length else none }}
+      {% elif p=='Asr' and a %}{{ (today_at(a)+timedelta(minutes=10)).isoformat() }}
+      {% elif n.t %}{{ today_at(n.t).isoformat() }}
+      {% elif fixed.get(p) %}{{ today_at(fixed[p]).isoformat() }}
+      {% elif p in offsets and a %}{{ (today_at(a)+timedelta(minutes=offsets[p]|int)).isoformat() }}
+      {% else %}{{ none }}{% endif %}
+    attributes:
+      source: https://www.umma.org.au/prayer-times
+      schedule_date: '{{ now().date().isoformat() }}'
+  - name: UMMA Maghrib Adhan
+    unique_id: umma_maghrib_adhan
+    default_entity_id: sensor.umma_maghrib_adhan
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) }}'
+    state: |-
+      {% set date=now().strftime('%Y-%m-%d') %}
+      {% set row=(state_attr('sensor.umma_published_timetable','days') or {}).get(date,{}) %}
+      {% set p='Maghrib' %}
+      {% set a=row.get(p) %}
+      {{ today_at(a).isoformat() if a else none }}
+    attributes:
+      source: https://www.umma.org.au/prayer-times
+      schedule_date: '{{ now().date().isoformat() }}'
+  - name: UMMA Maghrib Iqamah
+    unique_id: umma_maghrib_iqamah
+    default_entity_id: sensor.umma_maghrib_iqamah
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) and has_value(''sensor.umma_iqamah_schedule'')
+      }}'
+    state: |-
+      {% set date=now().strftime('%Y-%m-%d') %}
+      {% set row=(state_attr('sensor.umma_published_timetable','days') or {}).get(date,{}) %}
+      {% set p='Maghrib' %}
+      {% set a=row.get(p) %}
+      {% set fixed=state_attr('sensor.umma_iqamah_schedule','iqamahFixed') or {} %}
+      {% set offsets=state_attr('sensor.umma_iqamah_schedule','iqamahOffsets') or {} %}
+      {% set schedules=state_attr('sensor.umma_iqamah_schedule','iqamahSchedule') or {} %}
+      {% set j=state_attr('sensor.umma_iqamah_schedule','jummah') or [] %}
+      {% set n=namespace(t=none) %}
+      {% for e in schedules.get(p,[])|sort(attribute='from') %}
+      {% if e.get('from','9999-99-99')<=date and (not e.get('until') or date<=e['until']) and e.get('time') %}{% set n.t=e['time'] %}{% endif %}
+      {% endfor %}
+      {% if p=='Dhuhr' and now().weekday()==4 %}
+      {{ today_at(j[0]['time']).isoformat() if j|length else none }}
+      {% elif p=='Asr' and a %}{{ (today_at(a)+timedelta(minutes=10)).isoformat() }}
+      {% elif n.t %}{{ today_at(n.t).isoformat() }}
+      {% elif fixed.get(p) %}{{ today_at(fixed[p]).isoformat() }}
+      {% elif p in offsets and a %}{{ (today_at(a)+timedelta(minutes=offsets[p]|int)).isoformat() }}
+      {% else %}{{ none }}{% endif %}
+    attributes:
+      source: https://www.umma.org.au/prayer-times
+      schedule_date: '{{ now().date().isoformat() }}'
+  - name: UMMA Isha Adhan
+    unique_id: umma_isha_adhan
+    default_entity_id: sensor.umma_isha_adhan
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) }}'
+    state: |-
+      {% set date=now().strftime('%Y-%m-%d') %}
+      {% set row=(state_attr('sensor.umma_published_timetable','days') or {}).get(date,{}) %}
+      {% set p='Isha' %}
+      {% set a=row.get(p) %}
+      {{ today_at(a).isoformat() if a else none }}
+    attributes:
+      source: https://www.umma.org.au/prayer-times
+      schedule_date: '{{ now().date().isoformat() }}'
+  - name: UMMA Isha Iqamah
+    unique_id: umma_isha_iqamah
+    default_entity_id: sensor.umma_isha_iqamah
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) and has_value(''sensor.umma_iqamah_schedule'')
+      }}'
+    state: |-
+      {% set date=now().strftime('%Y-%m-%d') %}
+      {% set row=(state_attr('sensor.umma_published_timetable','days') or {}).get(date,{}) %}
+      {% set p='Isha' %}
+      {% set a=row.get(p) %}
+      {% set fixed=state_attr('sensor.umma_iqamah_schedule','iqamahFixed') or {} %}
+      {% set offsets=state_attr('sensor.umma_iqamah_schedule','iqamahOffsets') or {} %}
+      {% set schedules=state_attr('sensor.umma_iqamah_schedule','iqamahSchedule') or {} %}
+      {% set j=state_attr('sensor.umma_iqamah_schedule','jummah') or [] %}
+      {% set n=namespace(t=none) %}
+      {% for e in schedules.get(p,[])|sort(attribute='from') %}
+      {% if e.get('from','9999-99-99')<=date and (not e.get('until') or date<=e['until']) and e.get('time') %}{% set n.t=e['time'] %}{% endif %}
+      {% endfor %}
+      {% if p=='Dhuhr' and now().weekday()==4 %}
+      {{ today_at(j[0]['time']).isoformat() if j|length else none }}
+      {% elif p=='Asr' and a %}{{ (today_at(a)+timedelta(minutes=10)).isoformat() }}
+      {% elif n.t %}{{ today_at(n.t).isoformat() }}
+      {% elif fixed.get(p) %}{{ today_at(fixed[p]).isoformat() }}
+      {% elif p in offsets and a %}{{ (today_at(a)+timedelta(minutes=offsets[p]|int)).isoformat() }}
+      {% else %}{{ none }}{% endif %}
+    attributes:
+      source: https://www.umma.org.au/prayer-times
+      schedule_date: '{{ now().date().isoformat() }}'
+  - name: UMMA Jummah Session 1
+    unique_id: umma_jummah_session_1
+    default_entity_id: sensor.umma_jummah_session_1
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_iqamah_schedule'') }}'
+    state: '{% set j=state_attr(''sensor.umma_iqamah_schedule'',''jummah'') or [] %}{% set d=(4-now().weekday())%7
+      %}{{ (today_at(j[0].get(''time''))+timedelta(days=d)).isoformat() if j|length>0 else none }}'
+  - name: UMMA Jummah Session 2
+    unique_id: umma_jummah_session_2
+    default_entity_id: sensor.umma_jummah_session_2
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_iqamah_schedule'') }}'
+    state: '{% set j=state_attr(''sensor.umma_iqamah_schedule'',''jummah'') or [] %}{% set d=(4-now().weekday())%7
+      %}{{ (today_at(j[1].get(''time''))+timedelta(days=d)).isoformat() if j|length>1 else none }}'
+  - name: UMMA Next Adhan
+    unique_id: umma_next_adhan
+    default_entity_id: sensor.umma_next_adhan
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) }}'
+    state: |-
+      {%- set days=state_attr('sensor.umma_published_timetable','days') or {} -%}
+      {%- set fixed=state_attr('sensor.umma_iqamah_schedule','iqamahFixed') or {} -%}
+      {%- set offsets=state_attr('sensor.umma_iqamah_schedule','iqamahOffsets') or {} -%}
+      {%- set schedules=state_attr('sensor.umma_iqamah_schedule','iqamahSchedule') or {} -%}
+      {%- set jummah=state_attr('sensor.umma_iqamah_schedule','jummah') or [] -%}
+      {%- set n=namespace(time=none,prayer=none,adhan=none) -%}
+      {%- for delta in [0,1] -%}
+      {%- set date=(now()+timedelta(days=delta)).strftime('%Y-%m-%d') -%}
+      {%- set row=days.get(date,{}) -%}
+      {%- for prayer in ['Fajr','Dhuhr','Asr','Maghrib','Isha'] -%}
+      {%- set a=row.get(prayer) -%}
+      {%- if a is string and a|regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]$') -%}
+      {%- set day=(now()+timedelta(days=delta)).date() -%}
+      {%- set adhan=today_at(a).replace(year=day.year,month=day.month,day=day.day) -%}
+      {%- set candidates=[adhan] -%}{%- set label=prayer -%}
+      {%- for stamp in candidates -%}
+      {%- if stamp is not none and stamp>now() and (n.time is none or stamp<n.time) -%}
+      {%- set n.time=stamp -%}{%- set n.prayer=label -%}{%- set n.adhan=adhan -%}
+      {%- endif -%}{%- endfor -%}
+      {%- endif -%}{%- endfor -%}{%- endfor -%}
+      {{ n.time.isoformat() if n.time is not none else none }}
+    attributes:
+      prayer: |-
+        {%- set days=state_attr('sensor.umma_published_timetable','days') or {} -%}
+        {%- set fixed=state_attr('sensor.umma_iqamah_schedule','iqamahFixed') or {} -%}
+        {%- set offsets=state_attr('sensor.umma_iqamah_schedule','iqamahOffsets') or {} -%}
+        {%- set schedules=state_attr('sensor.umma_iqamah_schedule','iqamahSchedule') or {} -%}
+        {%- set jummah=state_attr('sensor.umma_iqamah_schedule','jummah') or [] -%}
+        {%- set n=namespace(time=none,prayer=none,adhan=none) -%}
+        {%- for delta in [0,1] -%}
+        {%- set date=(now()+timedelta(days=delta)).strftime('%Y-%m-%d') -%}
+        {%- set row=days.get(date,{}) -%}
+        {%- for prayer in ['Fajr','Dhuhr','Asr','Maghrib','Isha'] -%}
+        {%- set a=row.get(prayer) -%}
+        {%- if a is string and a|regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]$') -%}
+        {%- set day=(now()+timedelta(days=delta)).date() -%}
+        {%- set adhan=today_at(a).replace(year=day.year,month=day.month,day=day.day) -%}
+        {%- set candidates=[adhan] -%}{%- set label=prayer -%}
+        {%- for stamp in candidates -%}
+        {%- if stamp is not none and stamp>now() and (n.time is none or stamp<n.time) -%}
+        {%- set n.time=stamp -%}{%- set n.prayer=label -%}{%- set n.adhan=adhan -%}
+        {%- endif -%}{%- endfor -%}
+        {%- endif -%}{%- endfor -%}{%- endfor -%}
+        {{ n.prayer }}
+      source: https://www.umma.org.au/prayer-times
+      meaning: Next adhan; normal Asr
+  - name: UMMA Next Salah
+    unique_id: umma_next_salah
+    default_entity_id: sensor.umma_next_salah
+    device_class: timestamp
+    icon: mdi:mosque
+    availability: '{{ has_value(''sensor.umma_published_timetable'') and now().strftime(''%Y-%m-%d'')
+      in (state_attr(''sensor.umma_published_timetable'',''days'') or {}) and has_value(''sensor.umma_iqamah_schedule'')
+      }}'
+    state: |-
+      {%- set days=state_attr('sensor.umma_published_timetable','days') or {} -%}
+      {%- set fixed=state_attr('sensor.umma_iqamah_schedule','iqamahFixed') or {} -%}
+      {%- set offsets=state_attr('sensor.umma_iqamah_schedule','iqamahOffsets') or {} -%}
+      {%- set schedules=state_attr('sensor.umma_iqamah_schedule','iqamahSchedule') or {} -%}
+      {%- set jummah=state_attr('sensor.umma_iqamah_schedule','jummah') or [] -%}
+      {%- set n=namespace(time=none,prayer=none,adhan=none) -%}
+      {%- for delta in [0,1] -%}
+      {%- set date=(now()+timedelta(days=delta)).strftime('%Y-%m-%d') -%}
+      {%- set row=days.get(date,{}) -%}
+      {%- for prayer in ['Fajr','Dhuhr','Asr','Maghrib','Isha'] -%}
+      {%- set a=row.get(prayer) -%}
+      {%- if a is string and a|regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]$') -%}
+      {%- set day=(now()+timedelta(days=delta)).date() -%}
+      {%- set adhan=today_at(a).replace(year=day.year,month=day.month,day=day.day) -%}
+      {%- set label=prayer -%}{%- set candidates=[] -%}
+      {%- if prayer=='Dhuhr' and day.weekday()==4 -%}
+      {%- set label='Jummah' -%}{%- set j=namespace(times=[]) -%}
+      {%- for session in jummah -%}{%- set t=session.get('time') -%}
+      {%- if t is string and t|regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]$') -%}
+      {%- set j.times=j.times+[today_at(t).replace(year=day.year,month=day.month,day=day.day)] -%}
+      {%- endif -%}{%- endfor -%}{%- set candidates=j.times -%}
+      {%- elif prayer=='Asr' -%}{%- set candidates=[adhan+timedelta(minutes=10)] -%}
+      {%- else -%}{%- set chosen=namespace(time=none) -%}
+      {%- for e in schedules.get(prayer,[])|sort(attribute='from') -%}
+      {%- if e.get('from','9999-99-99')<=date and (not e.get('until') or date<=e['until']) and e.get('time') -%}
+      {%- set chosen.time=e['time'] -%}{%- endif -%}{%- endfor -%}
+      {%- set t=chosen.time or fixed.get(prayer) -%}
+      {%- if t is string and t|regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]$') -%}
+      {%- set candidates=[today_at(t).replace(year=day.year,month=day.month,day=day.day)] -%}
+      {%- elif t is none and prayer in offsets -%}{%- set candidates=[adhan+timedelta(minutes=offsets[prayer]|int)] -%}
+      {%- endif -%}{%- endif -%}
+      {%- for stamp in candidates -%}
+      {%- if stamp is not none and stamp>now() and (n.time is none or stamp<n.time) -%}
+      {%- set n.time=stamp -%}{%- set n.prayer=label -%}{%- set n.adhan=adhan -%}
+      {%- endif -%}{%- endfor -%}
+      {%- endif -%}{%- endfor -%}{%- endfor -%}
+      {{ n.time.isoformat() if n.time is not none else none }}
+    attributes:
+      prayer: |-
+        {%- set days=state_attr('sensor.umma_published_timetable','days') or {} -%}
+        {%- set fixed=state_attr('sensor.umma_iqamah_schedule','iqamahFixed') or {} -%}
+        {%- set offsets=state_attr('sensor.umma_iqamah_schedule','iqamahOffsets') or {} -%}
+        {%- set schedules=state_attr('sensor.umma_iqamah_schedule','iqamahSchedule') or {} -%}
+        {%- set jummah=state_attr('sensor.umma_iqamah_schedule','jummah') or [] -%}
+        {%- set n=namespace(time=none,prayer=none,adhan=none) -%}
+        {%- for delta in [0,1] -%}
+        {%- set date=(now()+timedelta(days=delta)).strftime('%Y-%m-%d') -%}
+        {%- set row=days.get(date,{}) -%}
+        {%- for prayer in ['Fajr','Dhuhr','Asr','Maghrib','Isha'] -%}
+        {%- set a=row.get(prayer) -%}
+        {%- if a is string and a|regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]$') -%}
+        {%- set day=(now()+timedelta(days=delta)).date() -%}
+        {%- set adhan=today_at(a).replace(year=day.year,month=day.month,day=day.day) -%}
+        {%- set label=prayer -%}{%- set candidates=[] -%}
+        {%- if prayer=='Dhuhr' and day.weekday()==4 -%}
+        {%- set label='Jummah' -%}{%- set j=namespace(times=[]) -%}
+        {%- for session in jummah -%}{%- set t=session.get('time') -%}
+        {%- if t is string and t|regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]$') -%}
+        {%- set j.times=j.times+[today_at(t).replace(year=day.year,month=day.month,day=day.day)] -%}
+        {%- endif -%}{%- endfor -%}{%- set candidates=j.times -%}
+        {%- elif prayer=='Asr' -%}{%- set candidates=[adhan+timedelta(minutes=10)] -%}
+        {%- else -%}{%- set chosen=namespace(time=none) -%}
+        {%- for e in schedules.get(prayer,[])|sort(attribute='from') -%}
+        {%- if e.get('from','9999-99-99')<=date and (not e.get('until') or date<=e['until']) and e.get('time') -%}
+        {%- set chosen.time=e['time'] -%}{%- endif -%}{%- endfor -%}
+        {%- set t=chosen.time or fixed.get(prayer) -%}
+        {%- if t is string and t|regex_match('^([01][0-9]|2[0-3]):[0-5][0-9]$') -%}
+        {%- set candidates=[today_at(t).replace(year=day.year,month=day.month,day=day.day)] -%}
+        {%- elif t is none and prayer in offsets -%}{%- set candidates=[adhan+timedelta(minutes=offsets[prayer]|int)] -%}
+        {%- endif -%}{%- endif -%}
+        {%- for stamp in candidates -%}
+        {%- if stamp is not none and stamp>now() and (n.time is none or stamp<n.time) -%}
+        {%- set n.time=stamp -%}{%- set n.prayer=label -%}{%- set n.adhan=adhan -%}
+        {%- endif -%}{%- endfor -%}
+        {%- endif -%}{%- endfor -%}{%- endfor -%}
+        {{ n.prayer }}
+      source: https://www.umma.org.au/prayer-times
+      meaning: Next congregation (iqamah); Friday includes both Jummah sessions

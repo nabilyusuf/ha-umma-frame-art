@@ -1,16 +1,18 @@
 {
   "domain": "frame_energy",
-  "name": "Frame Energy Art",
+  "name": "UMMA Frame Art",
   "codeowners": [
-    "@ediplomat"
+    "@nabilyusuf"
   ],
   "config_flow": true,
-  "dependencies": [],
-  "documentation": "https://github.com/ediplomat/Home-Assistant-Frame-Energy-Art",
+  "dependencies": [
+    "samsungtv_smart"
+  ],
+  "documentation": "https://github.com/nabilyusuf/ha-umma-frame-art",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/ediplomat/Home-Assistant-Frame-Energy-Art/issues",
+  "issue_tracker": "https://github.com/nabilyusuf/ha-umma-frame-art/issues",
   "requirements": [
     "websocket-client>=1.6.0"
   ],
-  "version": "1.4.2"
+  "version": "1.4.2.1"
 }
