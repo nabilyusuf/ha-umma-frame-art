@@ -1,3 +1,10 @@
+# 1.5.0 — Per-picture layout editor
+
+- Admin-only HA sidebar editor with picture upload and per-picture layouts.
+- Drag date, prayer labels and individual forecast days; edit size, colour and visibility.
+- Exact renderer preview, persisted active profile and layout export/import.
+- Standalone UMMA sensor package remains independent.
+
 # Changelog
 
 All notable changes to Frame Energy Art. Versions 1.1.0 to 1.2.0 were released

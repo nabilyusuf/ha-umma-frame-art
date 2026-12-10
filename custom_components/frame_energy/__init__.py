@@ -18,6 +18,7 @@ from .const import (CONF_SHOW_UPDATE_TIME, CONF_TV_HOST, CONF_TV_TOKEN, CONF_UPD
                     DOMAIN, ENTITY_DEFAULTS, MAX_DELETE_FAILURES, SCHEDULE_SECOND, STARTUP_DELAY, STORAGE_VERSION)
 from .render import LABEL_DEFAULTS
 from .prayer_weather import render
+from .editor import async_setup_editor, active_profile
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -45,6 +46,7 @@ async def async_setup_entry(hass, entry):
         "store": store,
     }
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = runtime
+    await async_setup_editor(hass, entry, runtime)
     entry.async_on_unload(entry.add_update_listener(_reload_on_options))
     await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
 
@@ -75,8 +77,11 @@ async def async_setup_entry(hass, entry):
             try:
                 labels = {key: config.get(key) for key in LABEL_DEFAULTS}
                 cars = [key for key in ("tesla", "hyundai") if config.get(key)]  # empty field = no such car
-                await hass.async_add_executor_job(render, config.get("background_path"), config["output_path"], snapshot, forecast,
-                                                  now, labels, cars, bool(config.get(CONF_SHOW_UPDATE_TIME)))
+                profile = active_profile(runtime)
+                paint = functools.partial(render, profile["background"] if profile else config.get("background_path"),
+                    config["output_path"], snapshot, forecast, now, labels, cars, bool(config.get(CONF_SHOW_UPDATE_TIME)),
+                    layout=profile["layout"] if profile else None)
+                await hass.async_add_executor_job(paint)
                 runtime["last_generated"] = dt_util.utcnow()
                 runtime["error"] = None
                 async_dispatcher_send(hass, f"{DOMAIN}_updated")

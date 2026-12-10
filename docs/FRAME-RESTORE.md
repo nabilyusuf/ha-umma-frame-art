@@ -28,4 +28,6 @@ Use this fork for future reinstallations. Reinstalling/updating the upstream int
 
 ## Validation and provenance
 
-The two custom Python files match the saved customisation restored to the working HA installation on 10 December 2026. The manifest identifies this fork as `1.4.2.1` and declares the existing SamsungTV Smart dependency. Fresh-machine recovery has not been end-to-end tested. Upstream documentation is preserved in [UPSTREAM-README.md](UPSTREAM-README.md); upstream license and font notices remain included.
+The two custom Python files match the saved customisation restored to the working HA installation on 10 December 2026. The manifest identifies this fork as `1.5.0` and declares the existing SamsungTV Smart dependency. Fresh-machine recovery has not been end-to-end tested. Upstream documentation is preserved in [UPSTREAM-README.md](UPSTREAM-README.md); upstream license and font notices remain included.
+
+For picture uploads and drag positioning after restoration, open **Frame Layout** in HA’s sidebar. See [LAYOUT-EDITOR.md](LAYOUT-EDITOR.md). Back up `/config/frame_energy/backgrounds/` and the layout Store along with the full HA configuration.

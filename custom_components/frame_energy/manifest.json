@@ -6,7 +6,11 @@
   ],
   "config_flow": true,
   "dependencies": [
-    "samsungtv_smart"
+    "frontend",
+    "http",
+    "panel_custom",
+    "samsungtv_smart",
+    "websocket_api"
   ],
   "documentation": "https://github.com/nabilyusuf/ha-umma-frame-art",
   "iot_class": "local_push",
@@ -14,5 +18,5 @@
   "requirements": [
     "websocket-client>=1.6.0"
   ],
-  "version": "1.4.2.1"
+  "version": "1.5.0"
 }
