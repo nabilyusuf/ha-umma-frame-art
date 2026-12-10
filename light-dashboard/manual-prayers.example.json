@@ -1,0 +1,12 @@
+{
+  "source": "Replace with date and reference of UMMA published notice",
+  "days": {
+    "YYYY-MM-DD": {
+      "Fajr": {"athan": "03:59", "iqamah": "05:00"},
+      "Dhuhr": {"athan": "13:15", "iqamah": "13:25"},
+      "Asr": {"athan": "17:04", "iqamah": "17:14"},
+      "Maghrib": {"athan": "20:34", "iqamah": "20:37"},
+      "Isha": {"athan": "22:04", "iqamah": "22:14"}
+    }
+  }
+}

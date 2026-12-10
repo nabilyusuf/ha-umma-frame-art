@@ -1,11 +1,12 @@
 # UMMA prayer data, sensors and optional Frame artwork
 
-Two independently installable parts:
+Independently installable parts:
 
 | Part | Install | Needs a Samsung TV? |
 | --- | --- | --- |
 | **UMMA data and entities** | [Standalone UMMA package](umma/README.md) | **No** |
 | **Frame artwork** | [Optional Frame restore guide](docs/FRAME-RESTORE.md) | Yes; consumes UMMA data |
+| **Old iPad dashboard** | [Light Dashboard restore guide](light-dashboard/README.md) | **No**; independent HA-hosted service |
 
 Start with [umma/README.md](umma/README.md) if you only want prayer times in Home Assistant. Copy **one package file**; no custom integration, HACS, weather service or television is required. It fetches UMMA's published JSON and creates 16 entities: two source feeds, 12 individual prayer/congregation sensors and two next-prayer sensors. The [entity register](umma/ENTITIES.md) explains every one.
 

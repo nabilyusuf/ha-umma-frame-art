@@ -1,0 +1,15 @@
+{
+  "domain": "light_dashboard",
+  "name": "Light Dashboard",
+  "version": "1.0.1",
+  "codeowners": [
+    "@nabilyusuf"
+  ],
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/nabilyusuf/ha-umma-frame-art/tree/main/light-dashboard",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "requirements": []
+}

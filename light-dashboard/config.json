@@ -1,0 +1,25 @@
+{
+  "bind": "192.168.1.12",
+  "port": 8099,
+  "base_url": "http://192.168.1.12:8099",
+  "ha_url": "http://192.168.1.12",
+  "timetable_url": "https://www.umma.org.au/assets/data/prayer-times-1448.json",
+  "iqamah_url": "https://www.umma.org.au/assets/data/iqamah.json",
+  "ac_on_mode": "cool",
+  "max_age": {
+    "weather": 7200,
+    "load": 180,
+    "door": 1200,
+    "port": 1200,
+    "cable": 1200,
+    "ac": 180
+  },
+  "entities": {
+    "weather": "weather.home",
+    "load": "sensor.powerwall_192_168_1_40_load_power",
+    "door": "lock.back_yard_model_y_lock",
+    "port": "cover.back_yard_model_y_charge_port_door",
+    "cable": "lock.back_yard_model_y_charge_cable_lock",
+    "ac": "climate.ac"
+  }
+}
